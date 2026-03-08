@@ -1,0 +1,186 @@
+<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="utf-8" />
+  <title>Slave2 Hand Control</title>
+  <style>
+    :root { --bg:#eaf5ff; --card:#ffffff; --text:#123f67; --muted:#4e7699; --line:#cde4f6; --ok:#1f7fd0; --bad:#c23b22; --brand:#1f7fd0; }
+    body{margin:0;background:linear-gradient(145deg,#dff0ff,#f5fbff);font-family:Segoe UI,Arial,sans-serif;color:var(--text);}
+    .wrap{max-width:680px;margin:0 auto;padding:16px;}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 8px 22px rgba(11,43,89,.08);}
+    h1{font-size:20px;margin:0 0 6px 0;}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+    .pill{padding:6px 10px;border-radius:999px;border:1px solid var(--line);font-size:12px;}
+    .ok{color:var(--ok);border-color:#b7dcff;background:#eef7ff;}
+    .bad{color:var(--bad);border-color:#ffd1c7;background:#fff1ed;}
+    button{border:1px solid var(--line);background:#eff7ff;color:#0f4877;border-radius:10px;padding:10px 12px;font-weight:600;}
+    button.primary{background:var(--brand);color:#fff;border-color:var(--brand);}
+    label{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px}
+    input[type=range]{width:100%;}
+    input[type=text]{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;box-sizing:border-box}
+    video{width:100%;max-height:300px;background:#000;border-radius:10px}
+    .mono{font-family:Consolas,monospace;font-size:12px;background:#f6fbff;border:1px solid var(--line);padding:10px;border-radius:8px;white-space:pre-wrap}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>Slave2 Hand Gesture Control</h1>
+    <div class="row">
+      <div id="gestureState" class="pill bad">Gesture: disconnected</div>
+      <div id="modeState" class="pill">Mode: GESTURE</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button class="primary" onclick="setMode('GESTURE')">Gesture Mode</button>
+      <button onclick="setMode('WEB')">Web Manual Mode</button>
+      <button onclick="sendAction('HAND_UP')">Hand Up</button>
+      <button onclick="sendAction('HAND_DOWN')">Hand Down</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button onclick="nudge('shoulder',1)">Shoulder Up</button>
+      <button onclick="nudge('shoulder',-1)">Shoulder Down</button>
+      <button onclick="nudge('elbow',1)">Elbow Up</button>
+      <button onclick="nudge('elbow',-1)">Elbow Down</button>
+      <button onclick="setGrip(0)">Grip Open</button>
+      <button onclick="setGrip(45)">Grip Close</button>
+    </div>
+    <label>Right Shoulder (0..45): <span id="sv1">0</span></label>
+    <input id="shoulder" type="range" min="0" max="45" value="0" oninput="sync('sv1',this.value);sendManual()">
+    <label>Right Elbow (0..45): <span id="sv2">0</span></label>
+    <input id="elbow" type="range" min="0" max="45" value="0" oninput="sync('sv2',this.value);sendManual()">
+    <label>Grip (0 open .. 45 close): <span id="sv3">0</span></label>
+    <input id="grip" type="range" min="0" max="45" value="0" oninput="sync('sv3',this.value);sendManual()">
+
+    <label>Left Shoulder (45 rest .. 0 up): <span id="lv1">45</span></label>
+    <input id="lshoulder" type="range" min="0" max="45" value="45" disabled>
+    <label>Left Elbow (auto mirror): <span id="lv2">0</span></label>
+    <input id="lelbow" type="range" min="0" max="45" value="0" disabled>
+    <label>Left Grip (45 open .. 0 close): <span id="lv3">45</span></label>
+    <input id="lgrip" type="range" min="0" max="45" value="45" disabled>
+  </div>
+
+  <div class="card">
+    <h1>Camera Stream</h1>
+    <label>Stream URL</label>
+    <input id="streamUrl" type="text" placeholder="http://camera-ip:port/stream">
+    <div class="row" style="margin-top:8px">
+      <button onclick="connectStream()">Load Stream</button>
+      <button onclick="startRec()">Start Record</button>
+      <button onclick="stopRec()">Stop & Save</button>
+    </div>
+    <div style="margin-top:10px">
+      <video id="cam" controls playsinline muted></video>
+    </div>
+    <div class="mono" id="recState">Recorder: idle</div>
+  </div>
+
+  <div class="card">
+    <div class="mono" id="log">Loading...</div>
+  </div>
+</div>
+<script>
+function sync(id,v){ document.getElementById(id).textContent=v; }
+async function setMode(m){ await fetch('/api/mode?value='+encodeURIComponent(m),{method:'POST'}); }
+async function sendAction(cmd){ await fetch('/api/action?cmd='+encodeURIComponent(cmd),{method:'POST'}); }
+function clamp(v,min,max){ return Math.max(min,Math.min(max,v)); }
+let mediaRecorder=null;
+let recChunks=[];
+
+function nudge(id,step){
+  const el=document.getElementById(id);
+  const nv=clamp(parseInt(el.value,10)+step,0,45);
+  el.value=nv;
+  if(id==='shoulder') sync('sv1',nv);
+  if(id==='elbow') sync('sv2',nv);
+  sendManual();
+}
+function setGrip(v){
+  const el=document.getElementById('grip');
+  const nv=clamp(v,0,45);
+  el.value=nv;
+  sync('sv3',nv);
+  sendManual();
+}
+
+function connectStream(){
+  const urlEl=document.getElementById('streamUrl');
+  const v=document.getElementById('cam');
+  const url=urlEl.value.trim();
+  if(!url){ return; }
+  localStorage.setItem('lacr_stream_url',url);
+  v.src=url;
+  v.play().catch(()=>{});
+}
+
+function startRec(){
+  const v=document.getElementById('cam');
+  const state=document.getElementById('recState');
+  if(!v.src){ state.textContent='Recorder: set stream URL first'; return; }
+  if(!v.captureStream){ state.textContent='Recorder: capture not supported on this browser'; return; }
+  if(typeof MediaRecorder==='undefined'){ state.textContent='Recorder: MediaRecorder not supported'; return; }
+  const stream=v.captureStream();
+  recChunks=[];
+  try{
+    mediaRecorder=new MediaRecorder(stream,{mimeType:'video/webm'});
+  }catch(_e){
+    mediaRecorder=new MediaRecorder(stream);
+  }
+  mediaRecorder.ondataavailable=(e)=>{ if(e.data&&e.data.size>0) recChunks.push(e.data); };
+  mediaRecorder.onstop=()=>{
+    const blob=new Blob(recChunks,{type:'video/webm'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='lacr_record_'+Date.now()+'.webm';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    state.textContent='Recorder: saved locally';
+  };
+  mediaRecorder.start();
+  state.textContent='Recorder: recording...';
+}
+
+function stopRec(){
+  const state=document.getElementById('recState');
+  if(mediaRecorder && mediaRecorder.state!=='inactive'){
+    mediaRecorder.stop();
+  }else{
+    state.textContent='Recorder: idle';
+  }
+}
+
+let sendTimer=null;
+function sendManual(){
+  if(sendTimer) clearTimeout(sendTimer);
+  sendTimer=setTimeout(async ()=>{
+    const s=document.getElementById('shoulder').value;
+    const e=document.getElementById('elbow').value;
+    const g=document.getElementById('grip').value;
+    const ls=(45-parseInt(s,10));
+    const le=(45-parseInt(e,10));
+    const lg=(45-parseInt(g,10));
+    document.getElementById('lshoulder').value=ls;
+    document.getElementById('lelbow').value=le;
+    document.getElementById('lgrip').value=lg;
+    sync('lv1',ls); sync('lv2',le); sync('lv3',lg);
+    await fetch(`/api/manual?shoulder=${s}&elbow=${e}&grip=${g}&lshoulder=${ls}&lelbow=${le}&lgrip=${lg}`,{method:'POST'});
+  },70);
+}
+async function refresh(){
+  const r=await fetch('/api/status'); const j=await r.json();
+  document.getElementById('gestureState').textContent='Gesture: '+(j.gestureConnected?'connected':'disconnected');
+  document.getElementById('gestureState').className='pill '+(j.gestureConnected?'ok':'bad');
+  document.getElementById('modeState').textContent='Mode: '+j.mode;
+  document.getElementById('log').textContent=`rx_age_ms=${j.rxAgeMs}\nmode=${j.mode}\nright=${j.manualShoulder},${j.manualElbow},${j.manualGrip}\nleft=${j.manualLeftShoulder},${j.manualLeftElbow},${j.manualLeftGrip}\nmaster=${j.lastMaster}`;
+}
+const savedUrl=localStorage.getItem('lacr_stream_url');
+if(savedUrl){
+  document.getElementById('streamUrl').value=savedUrl;
+}
+setInterval(refresh,500); refresh();
+</script>
+</body>
+</html>

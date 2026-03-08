@@ -1,0 +1,264 @@
+﻿<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8">
+  <title>Slave4 Live Dashboard</title>
+  <style>
+    :root { --bg:#eaf5ff; --card:#fff; --ink:#123f67; --muted:#4e7699; --line:#cde4f6; --ok:#1f7fd0; --bad:#c23b22; }
+    * { box-sizing: border-box; }
+    body { font-family: Segoe UI, Arial, sans-serif; background: linear-gradient(145deg,#dff0ff,#f5fbff); color: var(--ink); margin: 0; padding: 14px; }
+    h2 { margin: 4px 0 12px; }
+    .grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+    .k { font-size: 12px; color: var(--muted); }
+    .v { font-size: 18px; font-weight: 700; }
+    .mono { font-family: Consolas, monospace; font-size: 13px; }
+    .status { display: flex; gap: 7px; align-items: center; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .ok { background: var(--ok); }
+    .bad { background: var(--bad); }
+    .btns{display:flex;flex-wrap:wrap;gap:8px}
+    .btn{border:1px solid var(--line);background:#f4faff;color:var(--ink);border-radius:9px;padding:8px 10px;cursor:pointer}
+    .btn.mode{background:#e7f2ff}.btn.move{background:#f2fbff}.btn.act{background:#eafaf2}
+    .map3d{height:220px;background:linear-gradient(180deg,#0f2438,#173b5a);border-radius:10px;border:1px solid #2a5f87;display:block;width:100%}
+    .hide{display:none}
+  </style>
+</head>
+<body>
+  <h2>Slave4 Sensor + GPS Live</h2>
+  <div class="grid">
+    <div class="card"><div class="k">Mode</div><div id="mode" class="v">-</div></div>
+    <div class="card"><div class="k">Temp / Hum</div><div id="th" class="v">-</div></div>
+    <div class="card"><div class="k">Distance (mm)</div><div id="dist" class="v">-</div></div>
+    <div class="card"><div class="k">VL53 Sensor</div><div id="vl53st" class="v">-</div></div>
+    <div class="card"><div class="k">Heart (BPM / RAW / STATE)</div><div id="heart" class="v">-</div></div>
+    <div class="card"><div class="k">GPS Fix / Sat</div><div id="gpsfs" class="v">-</div></div>
+    <div class="card"><div class="k">GPS UTC / Local</div><div id="gpst" class="mono">-</div></div>
+    <div class="card"><div class="k">GPS Position</div><div id="gpsp" class="mono">-</div></div>
+    <div class="card"><div class="k">GPS Motion</div><div id="gpsm" class="mono">-</div></div>
+    <div class="card"><div class="k">Network</div><div id="net" class="mono">-</div></div>
+    <div class="card"><div class="k">Links</div><div id="links"></div></div>
+    <div class="card"><div class="k">Remote RX</div><div id="rrx" class="mono">-</div></div>
+    <div class="card"><div class="k">Any RX</div><div id="arx" class="mono">-</div></div>
+
+    <div class="card"><div class="k">UNO Mode Control</div><div class="btns">
+      <button class="btn mode" onclick="sendCmd('MODE:AUTO')">AUTO</button>
+      <button class="btn mode" onclick="sendCmd('MODE:LINE')">LINE</button>
+      <button class="btn mode" onclick="sendCmd('MODE:MANUAL')">MANUAL</button>
+    </div></div>
+
+    <div class="card"><div class="k">Motor Control (UNO)</div><div class="btns">
+      <button class="btn move mv" onclick="sendCmd('MOVE:F')">Forward</button>
+      <button class="btn move mv" onclick="sendCmd('MOVE:B')">Back</button>
+      <button class="btn move mv" onclick="sendCmd('MOVE:L')">Left</button>
+      <button class="btn move mv" onclick="sendCmd('MOVE:R')">Right</button>
+      <button class="btn move mv" onclick="sendCmd('MOVE:S')">Stop</button>
+    </div></div>
+
+    <div class="card"><div class="k">Actions</div><div class="btns">
+      <button class="btn act" onclick="sendCmd('MODE:HEALTH')">Start Health</button>
+      <button class="btn act" onclick="sendCmd('MODE:MANUAL')">Stop Health</button>
+      <button class="btn act" onclick="sendCmd('GPS:SEND_LOCATION')">Get Recent Location</button>
+      <button class="btn act" onclick="sendCmd('SENSOR:TEMP')">Read Temp</button>
+      <button class="btn act" onclick="sendCmd('SENSOR:DIST')">Read Distance</button>
+    </div><div id="cmd" class="mono" style="margin-top:8px">live: connecting...</div></div>
+
+    <div class="card"><div class="k">Camera Stream</div>
+      <input id="streamUrl" type="text" placeholder="10.29.130.60 or http://10.29.130.60/stream" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:8px">
+      <div class="btns" style="margin-top:8px">
+        <button class="btn act" onclick="connectStream()">Load Stream</button>
+      </div>
+      <div style="margin-top:10px">
+        <img id="cam" alt="camera stream" style="width:100%;max-height:300px;background:#000;border-radius:10px;object-fit:contain" />
+      </div>
+      <div id="streamState" class="mono" style="margin-top:8px">Stream: idle</div>
+    </div>
+
+    <div id="mapCard" class="card hide">
+      <div class="k">Map Mode (VL53 3D Plot)</div>
+      <div class="btns" style="margin:8px 0">
+        <button class="btn act" onclick="toggleMapPlot()" id="mapToggleBtn">Pause Plot</button>
+        <button class="btn act" onclick="clearMapPlot()">Clear Plot</button>
+        <button class="btn act" onclick="centerMapOffset()">Center</button>
+      </div>
+      <canvas id="map3d" class="map3d" width="640" height="220"></canvas>
+      <div id="mapState" class="mono" style="margin-top:8px">Map: waiting for LOCATION mode</div>
+    </div>
+  </div>
+
+  <script>
+    function link(name, on) { return "<div class='status'><span class='dot " + (on ? "ok" : "bad") + "'></span>" + name + ": " + (on ? "OK" : "DOWN") + "</div>"; }
+    const lastVal = { bpm: null, raw: null, temp: null, hum: null, dist: null };
+    function pickNum(v, key, allowZero=false) {
+      if (v !== null && v !== undefined) {
+        const n = Number(v);
+        if (!Number.isNaN(n) && (allowZero ? n >= 0 : n > 0)) { lastVal[key] = n; return n; }
+      }
+      return (lastVal[key] !== null && lastVal[key] !== undefined) ? lastVal[key] : "--";
+    }
+    let lastGood = null;
+    const distHist = [];
+    const MAX_HIST = 42;
+    let mapPlotEnabled = true;
+    let mapMoveOffset = 0;
+    let mapHead = 0;
+    function setMoveButtonsEnabled(on){
+      document.querySelectorAll('.mv').forEach((b)=>{ b.disabled=!on; b.style.opacity=on?'1':'0.45'; });
+    }
+    function normalizeStreamUrl(raw){
+      let s=(raw||'').trim();
+      if(!s) return '';
+      if(!/^https?:\/\//i.test(s)) s='http://'+s;
+      try{
+        const u=new URL(s);
+        if(!u.pathname || u.pathname==='/' ) u.pathname='/stream';
+        return u.toString();
+      }catch(_e){
+        return s;
+      }
+    }
+    function connectStream(){
+      const urlEl=document.getElementById('streamUrl');
+      const img=document.getElementById('cam');
+      const state=document.getElementById('streamState');
+      const url=normalizeStreamUrl(urlEl.value);
+      if(!url){ state.textContent='Stream: enter ESP32-CAM IP'; return; }
+      urlEl.value=url;
+      localStorage.setItem('s4_stream_url', url);
+      img.onerror=()=>{ state.textContent='Stream: failed to load'; };
+      img.onload=()=>{ state.textContent='Stream: connected'; };
+      img.src=url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
+      state.textContent='Stream: loading...';
+    }
+    function addDistanceSample(v){
+      const n = Number(v);
+      if (Number.isNaN(n) || n <= 0) return;
+      distHist.push(n);
+      if (distHist.length > MAX_HIST) distHist.shift();
+    }
+    function toggleMapPlot(){
+      mapPlotEnabled = !mapPlotEnabled;
+      document.getElementById('mapToggleBtn').textContent = mapPlotEnabled ? 'Pause Plot' : 'Resume Plot';
+    }
+    function clearMapPlot(){
+      distHist.length = 0;
+      drawMap3d();
+    }
+    function centerMapOffset(){
+      mapMoveOffset = 0;
+      drawMap3d();
+    }
+    function drawMap3d(){
+      const canvas = document.getElementById('map3d');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0,0,w,h);
+      const g = ctx.createLinearGradient(0,0,0,h);
+      g.addColorStop(0,'#0d2234');
+      g.addColorStop(1,'#173b5a');
+      ctx.fillStyle = g;
+      ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = 'rgba(140,210,255,0.30)';
+      ctx.lineWidth = 1;
+      for(let i=0;i<=10;i++){
+        const y = Math.round((i/10)*h);
+        ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke();
+      }
+      if(!distHist.length) return;
+      const maxDist = 2000;
+      const barW = Math.max(6, Math.floor(w / MAX_HIST) - 2);
+      for(let i=0;i<distHist.length;i++){
+        const d = Math.min(maxDist, Math.max(30, distHist[i]));
+        const closeness = 1 - (d / maxDist);
+        const barH = Math.max(6, Math.round(closeness * (h - 24)));
+        const x = i * (barW + 2) + (mapMoveOffset * 8);
+        const y = h - barH - 8;
+        const shade = Math.round(120 + closeness * 120);
+        ctx.fillStyle = 'rgb(40,' + shade + ',255)';
+        if (x > -barW && x < w) ctx.fillRect(x, y, barW, barH);
+      }
+      const cx = Math.round(w * 0.5) + (mapMoveOffset * 10);
+      const cy = h - 10;
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + mapHead * 10, cy - 18); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(cx + mapHead * 10, cy - 18, 3, 0, Math.PI * 2); ctx.fill();
+    }
+    async function sendCmd(cmd){
+      try{
+        const r=await fetch('/api/cmd?cmd='+encodeURIComponent(cmd),{method:'POST',cache:'no-store'});
+        if(r.ok){
+          if (cmd === 'MOVE:L') mapMoveOffset = Math.max(-8, mapMoveOffset - 1);
+          if (cmd === 'MOVE:R') mapMoveOffset = Math.min(8, mapMoveOffset + 1);
+          if (cmd === 'MOVE:F') mapHead = Math.min(6, mapHead + 1);
+          if (cmd === 'MOVE:B') mapHead = Math.max(-6, mapHead - 1);
+          if (cmd === 'MOVE:S') mapHead = 0;
+          document.getElementById('cmd').textContent='cmd: '+cmd;
+          tick();
+        } else {
+          const t = await r.text();
+          document.getElementById('cmd').textContent='cmd failed: '+cmd+' ['+r.status+'] '+t;
+        }
+      }catch(e){
+        document.getElementById('cmd').textContent='cmd error: '+(e && e.message ? e.message : 'network');
+      }
+    }
+    function render(j) {
+      if (!j) return;
+      document.getElementById('mode').textContent = j.mode;
+      setMoveButtonsEnabled((j.mode || '').toUpperCase() === 'MANUAL');
+      const tempTxt = pickNum(j.temp_c, "temp", true);
+      const humTxt = pickNum(j.hum_pct, "hum", true);
+      const distTxt = (j.vl53_ready && Number(j.distance_mm) > 0) ? Number(j.distance_mm) : "--";
+      document.getElementById('th').textContent = tempTxt + " C / " + humTxt + " %";
+      document.getElementById('dist').textContent = distTxt;
+      document.getElementById('vl53st').textContent = j.vl53_ready ? "CONNECTED" : "NOT CONNECTED";
+      const heartOn = !!j.heart_sensor_on;
+      const bpmTxt = pickNum(j.bpm, "bpm", false);
+      const rawTxt = pickNum(j.heart_raw, "raw", false);
+      document.getElementById('heart').textContent = bpmTxt + " / " + rawTxt + " / " + (heartOn ? "ON" : "OFF");
+      document.getElementById('gpsfs').textContent = (j.gps_fix ? "FIX" : "NO FIX") + " / " + j.sat;
+      document.getElementById('gpst').textContent = "UTC: " + j.gps_utc + "\nLOCAL: " + j.gps_local;
+      document.getElementById('gpsp').textContent = "LAT: " + j.lat + "\nLON: " + j.lon + "\nALT: " + j.alt_m + " m";
+      document.getElementById('gpsm').textContent = "SPD: " + j.spd_kmph + " km/h\nCRS: " + j.course_deg + " deg\nDATE: " + j.gps_date;
+      document.getElementById('net').textContent = "AP: " + j.ap_ip + "\nSTA: " + j.sta_ip;
+      document.getElementById('links').innerHTML = link("ESP-NOW", !!j.espnow_ready) + link("UNO", !!j.uno_ready) + link("DHT", !!j.dht_ok) + link("VL53", !!j.vl53_ready);
+      document.getElementById('rrx').textContent = "last=" + j.last_remote_cmd + "\ncount=" + j.remote_rx_count + " accepted=" + j.remote_accepted_count + " unknown=" + j.remote_unknown_count;
+      document.getElementById('arx').textContent = "total=" + j.any_rx_count + "\nlen=" + j.last_any_rx_len + "\nmac=" + j.last_any_rx_mac + "\npreview=" + j.last_any_rx_preview;
+      const mode = String(j.mode || '').toUpperCase();
+      const mapOn = (mode === 'MANUAL' || mode === 'LOCATION' || mode === 'MAP');
+      document.getElementById('mapCard').classList.toggle('hide', !mapOn);
+      if (mapOn) {
+        if (mapPlotEnabled && j.vl53_ready && Number(j.distance_mm) > 0) {
+          addDistanceSample(j.distance_mm);
+          document.getElementById('mapState').textContent = "Map: mode=" + mode + ", dist=" + Number(j.distance_mm) + " mm, LR=" + mapMoveOffset + ", FB=" + mapHead;
+        } else {
+          document.getElementById('mapState').textContent = mapPlotEnabled ? "Map: waiting for valid VL53 reading" : "Map: plot paused";
+        }
+        drawMap3d();
+      }
+    }
+    async function tick() {
+      try {
+        const r = await fetch('/api/live', { cache: 'no-store' });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const j = await r.json();
+        lastGood = j;
+        render(j);
+        document.getElementById('cmd').textContent = 'live: ok';
+      } catch (e) {
+        if (lastGood) {
+          render(lastGood);
+        }
+        document.getElementById('cmd').textContent = 'live: retrying (' + (e && e.message ? e.message : 'network') + ')';
+      }
+    }
+    setInterval(tick, 500);
+    tick();
+    const savedStreamUrl = localStorage.getItem('s4_stream_url');
+    if (savedStreamUrl) document.getElementById('streamUrl').value = savedStreamUrl;
+  </script>
+</body>
+</html>

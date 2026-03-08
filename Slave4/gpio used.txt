@@ -1,0 +1,23 @@
+Slave-4)
+Component	GPIO
+GPS RX/TX	16 / 17
+DHT	4
+Heart Signal	34
+Heart Switch	19
+VL53 SDA/SCL	21 / 22
+UNO UART	26 / 25
+Wiring Table
+🫀 Heart Sensor
+Heart Sensor Pin	Connect To
+VCC	3.3V
+GND	Collector of 2N2222
+SIGNAL	ESP32 GPIO34
+🔹 2N2222 Connections
+2N2222 Pin	Connect To
+Emitter	GND
+Collector	Heart GND
+Base	1K resistor → ESP32 GPIO19
+🔹 ESP32
+ESP32 GPIO	Purpose
+GPIO19	Control transistor
+GPIO34	Read heartbeat signal

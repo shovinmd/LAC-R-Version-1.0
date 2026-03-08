@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LAC-R Master Dashboard</title>
+<style>
+:root{
+  --bg:#eef6ff;
+  --panel:#ffffff;
+  --line:#cfe2ff;
+  --ink:#0b2b59;
+  --muted:#3f5f87;
+  --ok:#1570ef;
+  --bad:#d92d20;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:"Segoe UI",Tahoma,sans-serif;
+  color:var(--ink);
+  background:linear-gradient(140deg,#dceeff 0%,#eff7ff 40%,#d4e9ff 100%);
+}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 14px 24px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.title{font-size:24px;font-weight:700;letter-spacing:.2px}
+.stamp{font-size:13px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:840px){.grid{grid-template-columns:1fr}}
+.card{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:14px;
+  box-shadow:0 8px 22px rgba(11,43,89,.08);
+  padding:14px;
+}
+.card h3{margin:0 0 10px;font-size:15px}
+.mode{font-size:30px;font-weight:800;color:var(--ok);line-height:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{
+  padding:7px 10px;border-radius:999px;border:1px solid var(--line);
+  background:#f7fbff;font-size:12px;color:#28507f;
+}
+.chip b{margin-left:6px}
+.kvs{display:grid;grid-template-columns:140px 1fr;row-gap:8px;column-gap:10px;font-size:14px}
+.k{color:var(--muted)}
+.v{font-weight:600;word-break:break-word}
+.status{
+  display:flex;justify-content:space-between;align-items:center;
+  border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#f8fbff;font-size:14px
+}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:7px}
+.ok .dot{background:var(--ok)} .bad .dot{background:var(--bad)}
+.mono{font-family:Consolas,monospace}
+.small{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div>
+      <div class="title">LAC-R Master System Status</div>
+    </div>
+    <div class="chips"></div>
+    <div class="stamp" id="stamp">Waiting for data...</div>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h3>Active Mode</h3>
+      <div class="mode" id="activeMode">UNKNOWN</div>
+      <div class="small">Current operating mode selected by master routing.</div>
+      <div class="chips" style="margin-top:10px" id="modeBtns">
+        <button class="chip" onclick="setMode('AUTO')">AUTO</button>
+        <button class="chip" onclick="setMode('LINE')">LINE</button>
+        <button class="chip" onclick="setMode('MANUAL')">MANUAL</button>
+        <button class="chip" onclick="setMode('GESTURE')">GESTURE</button>
+        <button class="chip" onclick="setMode('HEALTH')">HEALTH</button>
+        <button class="chip" onclick="setMode('LOCATION')">LOCATION</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>Network</h3>
+      <div class="kvs">
+        <div class="k">STA Connected</div><div class="v mono" id="staConnected">-</div>
+        <div class="k">STA IP</div><div class="v mono" id="staIp">-</div>
+        <div class="k">AP IP</div><div class="v mono" id="apIp">-</div>
+        <div class="k">Master mDNS</div><div class="v mono" id="masterMdns">-</div>
+        <div class="k">Master mDNS IP</div><div class="v mono" id="masterMdnsIp">-</div>
+        <div class="k">CAM IP</div><div class="v mono" id="camIp">-</div>
+        <div class="k">CAM URL</div><div class="v mono" id="camUrl">-</div>
+        <div class="k">S1 IP</div><div class="v mono" id="s1Ip">-</div>
+        <div class="k">S2 IP</div><div class="v mono" id="s2Ip">-</div>
+        <div class="k">S4 IP</div><div class="v mono" id="s4Ip">-</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>Communication Health</h3>
+      <div id="links" class="chips"></div>
+    </section>
+
+    <section class="card">
+      <h3>Health Monitor</h3>
+      <div class="kvs">
+        <div class="k">Status</div><div class="v mono" id="healthState">INACTIVE</div>
+      </div>
+      <div class="chips" style="margin-top:10px">
+        <button class="chip" onclick="setMode('HEALTH')">Start Health</button>
+        <button class="chip" onclick="setMode('AUTO')">Stop Health</button>
+      </div>
+      <div class="small" style="margin-top:8px">Stopping health mode sends final reading SMS to selected saved number.</div>
+    </section>
+
+    <section class="card">
+      <h3>Events</h3>
+      <div class="kvs">
+        <div class="k">Last VC Command</div><div class="v mono" id="vcCmd">-</div>
+        <div class="k">Event Counter</div><div class="v mono" id="eventCounter">-</div>
+        <div class="k">Last Event Age</div><div class="v mono" id="eventAge">-</div>
+      </div>
+      <div class="small" style="margin-top:8px">Last Event:</div>
+      <div class="v mono" id="lastEvent">-</div>
+    </section>
+
+    <section class="card">
+      <h3>Live Flags</h3>
+      <div id="flags"></div>
+    </section>
+
+    <section class="card">
+      <h3>Core</h3>
+      <div class="kvs">
+        <div class="k">Device</div><div class="v mono" id="device">-</div>
+        <div class="k">Uptime</div><div class="v mono" id="uptime">-</div>
+        <div class="k">Last RFID</div><div class="v mono" id="lastRfid">-</div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+const linksEl=document.getElementById('links');
+const flagsEl=document.getElementById('flags');
+const stampEl=document.getElementById('stamp');
+const modeBtnsEl=document.getElementById('modeBtns');
+const DEMO_DATA={
+  device:'LACR-Master',
+  uptime_ms:4523000,
+  active_mode:'AUTO',
+  sta_connected:true,
+  sta_ip:'192.168.1.44',
+  ap_ip:'192.168.4.1',
+  master_mdns:'lac-master.local',
+  master_mdns_ip:'192.168.1.44',
+  camera_ip:'192.168.1.60',
+  cam_mdns_ip:'192.168.1.60',
+  slave1_ip:'192.168.1.61',
+  slave1_mdns_ip:'192.168.1.61',
+  slave2_ip:'192.168.1.62',
+  slave2_mdns_ip:'192.168.1.62',
+  slave3_ip:'192.168.1.63',
+  slave3_mdns_ip:'192.168.1.63',
+  slave4_ip:'192.168.1.64',
+  slave4_mdns_ip:'192.168.1.64',
+  auto_mdns_ip:'192.168.1.65',
+  espnow_ready:true,
+  uart_ready:true,
+  uno_ready:true,
+  sim_ready:true,
+  sms_recent:false,
+  ring_active:false,
+  last_vc_name:'SendLocation',
+  last_vc_cmd:26,
+  event_counter:214,
+  last_event_age_ms:1800,
+  last_event:'ACK:GPS:SEND_LOCATION',
+  last_rfid:'A1B2C3D4'
+};
+
+function boolChip(name,val){
+  return `<span class="chip">${name}<b>${val?'ON':'OFF'}</b></span>`;
+}
+function statusRow(name,val){
+  const cls=val?'ok':'bad';
+  return `<div class="status ${cls}"><span><span class="dot"></span>${name}</span><span>${val?'OK':'DOWN'}</span></div>`;
+}
+function fmtMs(ms){
+  if(ms<0) return 'N/A';
+  if(ms<1000) return `${ms} ms`;
+  const s=Math.floor(ms/1000);
+  if(s<60) return `${s}s`;
+  const m=Math.floor(s/60), r=s%60;
+  if(m<60) return `${m}m ${r}s`;
+  const h=Math.floor(m/60), rm=m%60;
+  return `${h}h ${rm}m`;
+}
+function validIp(v){
+  if(!v) return false;
+  const s=String(v).trim();
+  if(!s || s==='0.0.0.0') return false;
+  return /^(\d{1,3}\.){3}\d{1,3}$/.test(s);
+}
+function updateModeButtons(mode){
+  const m=(mode||'').toUpperCase();
+  const buttons=modeBtnsEl.querySelectorAll('button');
+  buttons.forEach((b)=>{
+    const on=b.textContent.trim().toUpperCase()===m;
+    b.style.background=on?'#1570ef':'#f7fbff';
+    b.style.color=on?'#fff':'#28507f';
+    b.style.border=on?'1px solid #1570ef':'1px solid #cfe2ff';
+  });
+}
+async function setMode(mode){
+  try{
+    const r=await fetch('/api/mode/set',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({mode})
+    });
+    if(!r.ok){ throw new Error('mode_set_failed'); }
+    await refresh();
+  }catch(_){}
+}
+function render(j,isDemo=false){
+  document.getElementById('device').textContent=j.device||'-';
+  document.getElementById('uptime').textContent=fmtMs(j.uptime_ms||0);
+  document.getElementById('activeMode').textContent=j.active_mode||'UNKNOWN';
+  updateModeButtons(j.active_mode||'');
+  document.getElementById('healthState').textContent=((j.active_mode||'').toUpperCase()==='HEALTH')?'ACTIVE':'INACTIVE';
+  document.getElementById('staConnected').textContent=j.sta_connected?'YES':'NO';
+  document.getElementById('staIp').textContent=j.sta_ip||'-';
+  document.getElementById('apIp').textContent=j.ap_ip||'-';
+  document.getElementById('masterMdns').textContent=j.master_mdns||'-';
+  document.getElementById('masterMdnsIp').textContent=j.master_mdns_ip||'-';
+  const camDirect=validIp(j.camera_ip)?j.camera_ip:'';
+  const camMdnsIp=validIp(j.cam_mdns_ip)?j.cam_mdns_ip:'';
+  const camAddr=camDirect||camMdnsIp;
+  document.getElementById('camIp').textContent=camAddr||'-';
+  document.getElementById('camUrl').innerHTML=(camAddr&&camAddr.length>0)?`<a href="http://${camAddr}/" target="_blank" rel="noopener">http://${camAddr}/</a>`:'-';
+  document.getElementById('s1Ip').textContent=j.slave1_ip||j.slave1_mdns_ip||'-';
+  const s2Direct=validIp(j.slave2_ip)?j.slave2_ip:'';
+  const s2MdnsIp=validIp(j.slave2_mdns_ip)?j.slave2_mdns_ip:'';
+  document.getElementById('s2Ip').textContent=s2Direct||s2MdnsIp||'-';
+  const s4Direct=validIp(j.slave4_ip)?j.slave4_ip:'';
+  const s4MdnsIp=validIp(j.slave4_mdns_ip)?j.slave4_mdns_ip:'';
+  document.getElementById('s4Ip').textContent=s4Direct||s4MdnsIp||'-';
+  document.getElementById('vcCmd').textContent=`${j.last_vc_name||'Unknown'} (0x${(j.last_vc_cmd||0).toString(16).toUpperCase().padStart(2,'0')})`;
+  document.getElementById('eventCounter').textContent=(j.event_counter??'-').toString();
+  document.getElementById('eventAge').textContent=fmtMs(j.last_event_age_ms??-1);
+  document.getElementById('lastEvent').textContent=j.last_event||'-';
+  document.getElementById('lastRfid').textContent=j.last_rfid||'-';
+  linksEl.innerHTML=
+    boolChip('WiFi',!!j.sta_connected)+
+    boolChip('ESP-NOW',!!j.espnow_ready)+
+    boolChip('UART',!!j.uart_ready)+
+    boolChip('UNO',!!j.uno_ready)+
+    boolChip('SIM',!!j.sim_ready)+
+    boolChip('SMS',!!j.sms_recent)+
+    boolChip('RING',!!j.ring_active);
+  flagsEl.innerHTML=[
+    statusRow('STA Link',!!j.sta_connected),
+    statusRow('ESP-NOW Bus',!!j.espnow_ready),
+    statusRow('VC/UNO UART',!!j.uart_ready),
+    statusRow('UNO Ready',!!j.uno_ready),
+    statusRow('SIM800 Ready',!!j.sim_ready),
+    statusRow('Incoming Ring',!!j.ring_active)
+  ].join('');
+  stampEl.textContent=(isDemo?'Demo Data: ':'Updated: ')+new Date().toLocaleTimeString();
+}
+async function refresh(){
+  try{
+    const r=await fetch('/api/status',{cache:'no-store'});
+    if(!r.ok) throw new Error('status fetch failed');
+    const j=await r.json();
+    render(j,false);
+  }catch(e){
+    render(DEMO_DATA,true);
+  }
+}
+setInterval(refresh,1000);
+refresh();
+</script>
+</body>
+</html>

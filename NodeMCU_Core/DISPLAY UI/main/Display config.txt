@@ -1,0 +1,11 @@
+| TFT Display Pin     | Connect To (NodeMCU Pin) | GPIO No. | Notes                                                 |
+| ------------------- | ------------------------ | -------- | ----------------------------------------------------- |
+| **VCC**             | **3.3V**                 | —        | DO NOT use 5V                                         |
+| **GND**             | **GND**                  | —        | Common ground required                                |
+| **SCK** (Clock)     | **D5**                   | GPIO 14  | Software SPI Clock                                    |
+| **SDA / MOSI**      | **D7**                   | GPIO 13  | Software SPI MOSI                                     |
+| **CS**              | **D2**                   | GPIO 4   | Chip Select (stable, avoids boot issues)              |
+| **A0 / DC**         | **D1**                   | GPIO 5   | Data/Command pin                                      |
+| **RESET / RST**     | **D3** *(recommended)*   | GPIO 0   | Or tie to 3.3V and set -1 in code                     |
+| **LED** (Backlight) | 3.3V                     | —        | Always ON; or connect to D6 with resistor for dimming |
+led at d8

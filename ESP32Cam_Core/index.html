@@ -1,0 +1,229 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LAC-R ESP32-CAM Vision</title>
+  <style>
+    :root {
+      --bg1: #e9f5ff;
+      --bg2: #f7fbff;
+      --card: #ffffff;
+      --line: #c7e4ff;
+      --ink: #0c3d66;
+      --muted: #4a7396;
+      --pri: #2b8fd6;
+      --pri2: #1c73b4;
+      --ok: #1376d5;
+      --warn: #c06014;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(150deg, var(--bg1) 0%, var(--bg2) 45%, #e0f1ff 100%);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+    }
+    .card {
+      width: min(960px, 100%);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: 0 14px 34px rgba(13, 72, 116, 0.14);
+      padding: 16px;
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    .sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .panel { border: 1px solid var(--line); border-radius: 12px; background: #f8fcff; padding: 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    button {
+      border: none; border-radius: 10px; padding: 10px 12px; color: #fff;
+      background: var(--pri); font-weight: 600; cursor: pointer;
+    }
+    button:hover { background: var(--pri2); }
+    button.alt { background: #5aaee5; }
+    textarea, input {
+      width: 100%; border: 1px solid #99cbef; border-radius: 10px; padding: 10px;
+      color: var(--ink); background: #fff; resize: vertical;
+    }
+    pre {
+      margin: 0; border: 1px solid var(--line); background: #fff; border-radius: 10px;
+      min-height: 120px; padding: 10px; white-space: pre-wrap; word-break: break-word; color: #123a5b;
+    }
+    .warn {
+      display: none; margin-bottom: 10px; color: var(--warn); background: #fff3e8;
+      border: 1px solid #ffd7b3; border-radius: 8px; padding: 8px; font-size: 13px;
+    }
+    .kv { display: grid; grid-template-columns: 120px 1fr; gap: 6px 8px; font-size: 14px; }
+    .k { color: var(--muted); }
+    .v { font-weight: 600; word-break: break-word; }
+    .mono { font-family: Consolas, monospace; }
+    .stream {
+      width: 100%; border: 1px solid var(--line); border-radius: 10px;
+      background: #dff1ff; min-height: 220px; object-fit: contain;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>LAC-R ESP32-CAM Vision</h1>
+    <p class="sub">Compatible with current ESP32Cam_Core API routes.</p>
+
+    <div class="grid">
+      <section class="panel">
+        <div id="warn" class="warn">Stream is ON. Turn it OFF before Capture/Ask.</div>
+        <div class="row">
+          <button id="streamBtn" class="alt" onclick="toggleStream()">Stream ON</button>
+          <button onclick="captureOnly()">Capture</button>
+          <button id="askBtn" onclick="askOnly()" disabled>Ask</button>
+        </div>
+        <div class="row">
+          <button class="alt" onclick="setPrompt('What can I see in this image?')">What can I see?</button>
+          <button class="alt" onclick="setPrompt('Analyze this image and explain the key details clearly.')">Analyze image</button>
+          <button class="alt" onclick="setPrompt('Tell me about this person if known, and describe visible features.')">About person</button>
+        </div>
+        <textarea id="prompt" rows="4">Describe this image in 2 complete helpful sentences.</textarea>
+        <div style="margin-top:10px"><pre id="output">Ready.</pre></div>
+      </section>
+
+      <section class="panel">
+        <div class="kv">
+          <div class="k">Mode</div><div class="v" id="mode">-</div>
+          <div class="k">Stream</div><div class="v" id="streamState">-</div>
+          <div class="k">IP</div><div class="v mono" id="ip">-</div>
+          <div class="k">Gemini Model</div><div class="v mono" id="gemModel">-</div>
+          <div class="k">Stream URL</div><div class="v mono" id="streamUrl">-</div>
+        </div>
+        <hr style="border:none;border-top:1px solid var(--line);margin:10px 0">
+        <img id="streamImg" class="stream" alt="Stream preview (when enabled)" />
+        <hr style="border:none;border-top:1px solid var(--line);margin:10px 0">
+        <div class="k">Gemini API Key</div>
+        <input id="gApi" placeholder="AIza..." />
+        <div class="k" style="margin-top:8px">Gemini Model/Version</div>
+        <input id="gModel" placeholder="gemini-2.0-flash" />
+        <div class="row" style="margin-top:8px"><button class="alt" onclick="saveGeminiCfg()">Save Gemini Config</button></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const warnEl = document.getElementById('warn');
+    const outEl = document.getElementById('output');
+    const streamBtn = document.getElementById('streamBtn');
+    const askBtn = document.getElementById('askBtn');
+    const streamImg = document.getElementById('streamImg');
+    let captured = false;
+    let streamOn = false;
+
+    function setPrompt(v) { document.getElementById('prompt').value = v; }
+    async function getStatus() {
+      const r = await fetch('/api/status', { cache: 'no-store' });
+      if (!r.ok) throw new Error('status_failed');
+      return r.json();
+    }
+    async function refreshStatus() {
+      try {
+        const j = await getStatus();
+        streamOn = !!j.stream_enabled;
+        captured = !!j.captured_ready || captured;
+        document.getElementById('mode').textContent = j.mode || '-';
+        document.getElementById('streamState').textContent = streamOn ? 'ON' : 'OFF';
+        document.getElementById('ip').textContent = j.ip || '-';
+        document.getElementById('gemModel').textContent = j.gemini_model || '-';
+        document.getElementById('streamUrl').textContent = j.stream_url || '-';
+        streamBtn.textContent = streamOn ? 'Stream OFF' : 'Stream ON';
+        warnEl.style.display = streamOn ? 'block' : 'none';
+        askBtn.disabled = streamOn || !captured;
+        if (streamOn) {
+          if (streamImg.src.indexOf('/stream') < 0) streamImg.src = '/stream?t=' + Date.now();
+        } else if (captured) {
+          streamImg.src = '/api/vision/last.jpg?t=' + Date.now();
+        } else {
+          streamImg.src = '';
+        }
+      } catch (_) {
+        outEl.textContent = 'Failed to load /api/status';
+      }
+    }
+    async function toggleStream() {
+      try {
+        const cmd = streamOn ? 'CAMERA:OFF' : 'CAMERA:ON';
+        if (streamOn) {
+          streamImg.src = '';
+          await new Promise((r) => setTimeout(r, 200));
+        }
+        await fetch('/api/control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ command: cmd })
+        });
+        await refreshStatus();
+      } catch (_) {
+        outEl.textContent = 'Stream toggle failed.';
+      }
+    }
+    async function loadGeminiCfg(){
+      try{
+        const r=await fetch('/api/gemini/config',{cache:'no-store'});
+        if(!r.ok) return;
+        const j=await r.json();
+        document.getElementById('gApi').value=j.gemini_api_key||'';
+        document.getElementById('gModel').value=j.gemini_model||'';
+      }catch(_){ }
+    }
+    async function saveGeminiCfg(){
+      try{
+        const body={
+          gemini_api_key:document.getElementById('gApi').value.trim(),
+          gemini_model:document.getElementById('gModel').value.trim()
+        };
+        const r=await fetch('/api/gemini/config',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify(body)
+        });
+        outEl.textContent=r.ok?'Gemini config saved.':'Gemini config save failed.';
+        await refreshStatus();
+      }catch(_){
+        outEl.textContent='Gemini config save failed.';
+      }
+    }
+    async function captureOnly() {
+      try {
+        const r = await fetch('/api/vision/capture', { method: 'POST' });
+        const t = await r.text();
+        outEl.textContent = t;
+        captured = r.ok && t.indexOf('"ok":true') >= 0;
+        if (captured) streamImg.src = '/api/vision/last.jpg?t=' + Date.now();
+        await refreshStatus();
+      } catch (_) {
+        outEl.textContent = 'Capture failed.';
+      }
+    }
+    async function askOnly() {
+      if (!captured) { outEl.textContent = 'Please capture first.'; return; }
+      try {
+        const prompt = document.getElementById('prompt').value;
+        const r = await fetch('/api/vision/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt })
+        });
+        outEl.textContent = await r.text();
+      } catch (_) {
+        outEl.textContent = 'Ask failed.';
+      }
+    }
+
+    loadGeminiCfg();
+    refreshStatus();
+    setInterval(() => { if (!streamOn) refreshStatus(); }, 1500);
+  </script>
+</body>
+</html>

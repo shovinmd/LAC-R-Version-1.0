@@ -1,0 +1,22 @@
+﻿<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>Slave1 STT/Gem Config</title>
+<style>
+:root{--bg:#eef6ff;--card:#fff;--ink:#0b2b59;--muted:#3f5f87;--line:#cfe2ff;--ok:#1570ef;--bad:#d92d20}
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,Tahoma,sans-serif;color:var(--ink);background:linear-gradient(140deg,#dceeff,#eff7ff,#d4e9ff)}
+.wrap{max-width:900px;margin:0 auto;padding:16px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+h2{margin:4px 0 8px}.k{font-size:12px;color:var(--muted)}input{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px}
+button{padding:10px 14px;border:1px solid var(--ok);border-radius:10px;background:var(--ok);color:#fff;cursor:pointer}
+.ghost{background:#fff;color:var(--ink)}.mono{font-family:Consolas,monospace}.ok{color:var(--ok)}.bad{color:var(--bad)}
+</style></head><body><div class='wrap'>
+<h2>Slave1 STT/Gemini Network Config</h2>
+<div class='grid'>
+<div class='card'><div class='k'>Slave1 IP</div><div id='ip' class='mono'>-</div><div class='k'>Whisper Path</div><div class='mono'>/transcribe</div><div class='k'>TTS Path</div><div class='mono'>/tts</div></div>
+<div class='card'><div class='k'>AI Host (Whisper + Piper/TTS)</div><input id='host' placeholder='10.29.130.167'><div class='k' style='margin-top:8px'>Whisper Port</div><input id='wport' type='number' min='1' max='65535'><div class='k' style='margin-top:8px'>TTS Port</div><input id='tport' type='number' min='1' max='65535'><div class='k' style='margin-top:8px'>Gemini API Key</div><input id='gkey' placeholder='AIza...'><div class='k' style='margin-top:8px'>Gemini Model/Version</div><input id='gmodel' placeholder='gemini-2.5-flash'><div style='margin-top:10px;display:flex;gap:8px'><button onclick='saveCfg()'>Save</button><button class='ghost' onclick='loadCfg()'>Refresh</button></div></div>
+</div><div id='msg' class='k' style='margin-top:10px'>-</div></div>
+<script>
+function setMsg(t,bad=false){const m=document.getElementById('msg');m.textContent=t;m.className=bad?'k bad':'k ok'}
+async function loadCfg(){try{const r=await fetch('/api/config',{cache:'no-store'});const j=await r.json();document.getElementById('ip').textContent=j.ip||'-';document.getElementById('host').value=j.ai_host||'';document.getElementById('wport').value=j.whisper_port||5000;document.getElementById('tport').value=j.tts_port||6000;document.getElementById('gkey').value=j.gemini_api_key||'';document.getElementById('gmodel').value=j.gemini_model||'';setMsg('Loaded');}catch(e){setMsg('Load failed',true)}}
+async function saveCfg(){const body={ai_host:document.getElementById('host').value.trim(),whisper_port:parseInt(document.getElementById('wport').value||'0',10),tts_port:parseInt(document.getElementById('tport').value||'0',10),gemini_api_key:document.getElementById('gkey').value.trim(),gemini_model:document.getElementById('gmodel').value.trim()};try{const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error();await loadCfg();setMsg('Saved');}catch(e){setMsg('Save failed',true)}}
+loadCfg();
+</script></body></html>

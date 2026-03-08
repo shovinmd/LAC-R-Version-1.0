@@ -1,0 +1,8 @@
+| Location    | Capacitor                    | Keep it |
+| ----------- | ---------------------------- | ------- |
+| Buck output | **1000 µF**                  | ✔ YES   |
+| ESP32-CAM   | **470 µF + 100 µF**          | ✔ YES   |
+| Each ESP32  | **100 µF**                   | ✔ YES   |
+| NodeMCU     | **100 µF**                   | ✔ YES   |
+| VC-02       | **100 µF**                   | ✔ YES   |
+| SIM800L     | **1000 µF + 10 µF + 0.1 µF** | ✔ YES   |

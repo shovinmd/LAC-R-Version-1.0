@@ -1,0 +1,21 @@
+| GPIO | Use                              |
+| ---- | -------------------------------- |
+| 5    | RFID SS                          |
+| 18   | RFID SCK                         |
+| 23   | RFID MOSI                        |
+| 19   | RFID MISO                        |
+| 4    | RFID RST                         |
+| 16   | SIM RX                           |
+| 17   | SIM TX                           |
+| 27   | SIM RING                         |
+| 26   | VC02 TX                          |
+| 25   | VC02 RX                          |
+| 14   | RGB Red                          |
+| 12   | RGB Green                        |
+| 13   | RGB Blue                         |
+| 32   | Flash LED 1                      |
+| 33   | Flash LED 2                      |
+| 21   | RFID LED 1                       |
+| 22   | RFID LED 2                       |
+| 2    | RFID LED 3 (safe if pulled high) |
+| 15   | RFID LED 4 (safe if pulled high) |

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LAC-R Slave3 NodeMCU UI</title>
+  <style>
+    :root{
+      --bg:#eef6ff;--card:#fff;--line:#cfe2ff;--ink:#0b2b59;--muted:#3f5f87;--ok:#1570ef;--bad:#d92d20;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:linear-gradient(140deg,#dceeff,#eff7ff,#d4e9ff)}
+    .wrap{max-width:980px;margin:0 auto;padding:16px}
+    .head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+    .title{font-size:24px;font-weight:700}
+    .sub{font-size:12px;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    @media(max-width:840px){.grid{grid-template-columns:1fr}}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 8px 22px rgba(11,43,89,.08)}
+    .card h3{margin:0 0 10px;font-size:15px}
+    .kvs{display:grid;grid-template-columns:130px 1fr;gap:8px 10px}
+    .k{color:var(--muted)}
+    .v{font-weight:600;word-break:break-word}
+    .mono{font-family:Consolas,monospace}
+    .chips{display:flex;flex-wrap:wrap;gap:8px}
+    .chip{padding:7px 10px;border-radius:999px;border:1px solid var(--line);background:#f7fbff;font-size:12px}
+    .ok{color:var(--ok)} .bad{color:var(--bad)}
+    button{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:#f7fbff;color:#28507f;cursor:pointer}
+    button.primary{background:var(--ok);border-color:var(--ok);color:#fff}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <div class="title">LAC-R Slave3 (NodeMCU Display)</div>
+        <div class="sub">Standalone UI page scaffold for future settings integration.</div>
+      </div>
+      <div class="sub mono" id="updatedAt">Updated: -</div>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <h3>Connection</h3>
+        <div class="kvs">
+          <div class="k">Slave3 IP</div><div class="v mono" id="ip">-</div>
+          <div class="k">Master Link</div><div class="v" id="masterLink">-</div>
+          <div class="k">ESP-NOW</div><div class="v" id="espnow">-</div>
+          <div class="k">WiFi</div><div class="v" id="wifi">-</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>Current State</h3>
+        <div class="kvs">
+          <div class="k">Mode</div><div class="v mono" id="mode">-</div>
+          <div class="k">Camera Stream</div><div class="v mono" id="cam">-</div>
+          <div class="k">Call State</div><div class="v mono" id="call">-</div>
+          <div class="k">Last RX</div><div class="v mono" id="rx">-</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>Actions</h3>
+        <div class="chips" style="margin-bottom:10px">
+          <button class="primary">Mode</button>
+          <button>Camera</button>
+          <button>Settings</button>
+          <button>Lock</button>
+        </div>
+        <div class="sub">UI only for now. API wiring will be integrated in next step.</div>
+      </section>
+
+      <section class="card">
+        <h3>Quick Status</h3>
+        <div class="chips">
+          <span class="chip ok">VC02: ON</span>
+          <span class="chip ok">UNO: ON</span>
+          <span class="chip ok">SIM: ON</span>
+          <span class="chip bad">RING: OFF</span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // Placeholder demo data for page preview before backend integration.
+    const demo = {
+      ip: "192.168.1.63",
+      masterLink: "CONNECTED",
+      espnow: "READY",
+      wifi: "CONNECTED",
+      mode: "AUTO",
+      cam: "OFF",
+      call: "IDLE",
+      rx: "STATUS WIFI=1 ESPNOW=1 UART=1"
+    };
+    document.getElementById("ip").textContent = demo.ip;
+    document.getElementById("masterLink").textContent = demo.masterLink;
+    document.getElementById("espnow").textContent = demo.espnow;
+    document.getElementById("wifi").textContent = demo.wifi;
+    document.getElementById("mode").textContent = demo.mode;
+    document.getElementById("cam").textContent = demo.cam;
+    document.getElementById("call").textContent = demo.call;
+    document.getElementById("rx").textContent = demo.rx;
+    document.getElementById("updatedAt").textContent = "Updated: " + new Date().toLocaleTimeString();
+  </script>
+</body>
+</html>

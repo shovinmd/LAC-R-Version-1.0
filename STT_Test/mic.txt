@@ -1,0 +1,15 @@
+| Mic Pin | Connect to ESP32 |
+| ------- | ---------------- |
+| **VDD** | 3.3V             |
+| **GND** | GND              |
+| **SCK** | GPIO 18          |
+| **WS**  | GPIO 17          |
+| **SD**  | GPIO 15          |
+| **L/R** | GND              |
+MAX98357
+BCLK → 27
+LRC  → 26
+DIN  → 25
+VIN  → 5V
+SD   → 3.3V
+GAIN → GND
